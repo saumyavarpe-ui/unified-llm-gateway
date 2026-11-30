@@ -4,6 +4,8 @@
 
 A Java 17 portfolio prototype inspired by multi-provider gateways such as LiteLLM and Bifrost. One REST API, multiple model providers, and a lightweight browser playground. Independent AI-assisted demo; no employer code or data.
 
+[Open the live playground on Render](https://unified-llm-gateway.onrender.com/)
+
 ## Quick start (no API keys or Maven required)
 
 Requires a JDK 17 or later. From this repository root on macOS/Linux:
@@ -24,9 +26,13 @@ Run the standalone playground locally to try live provider requests:
 PLAYGROUND_ONLY=true MOCK_MODE=false sh run.sh
 ```
 
-Create a key in **Unified API**, then select **Compare with this key**. You can also paste an existing unified key into **Compare Models** and select **Load models**. Each selected model gets the same prompt in its own unified API request. The response cards show text and latency or a provider-specific error. Pick one response to highlight it for the current comparison.
+### Compare models with one key
 
-Keys stay in the page's password fields and are sent in individual requests to the gateway. The gateway forwards each key only to that provider's fixed HTTPS endpoint and doesn't persist it, attach it to a shared route, or log it. Use a trusted deployment and serve it over HTTPS. Provider calls use the visitor's quota or billing. The suggested model IDs can be edited because availability and access vary by provider and account.
+1. Open **Unified API**, select OpenAI, Claude, or Gemini, and enter the corresponding provider keys in the masked fields. Edit the model IDs to match your provider accounts.
+2. Select **Generate unified key**, then **Compare with this key**. If you already have a unified key, paste it into the masked field on **Compare Models** and select **Load models**.
+3. Select the models you want to compare, enter a prompt, and select **Run comparison**. Each model receives the same prompt. The response cards show the reply and latency or an error. You can highlight your preferred response.
+
+**Compare Models** sends only the unified bearer key to list and call the models it authorizes. Enter raw provider keys only when generating a unified key in the **Unified API** tab. The experimental playground keeps keys out of databases, logs, and browser storage. Provider calls use the visitor's account quota or billing.
 
 Responses include provider-reported input, output, and total token usage when available. The gateway uses the [Models.dev](https://models.dev/) catalog for model limits, per-million-token prices, and estimated USD cost. Estimates exclude charges the catalog and usage response cannot account for. Missing pricing or usage leaves the estimate unavailable.
 
@@ -43,7 +49,10 @@ To create a public deployment, connect this repository in Render and create a Bl
 | Method | Path | Authentication |
 |---|---|---|
 | GET | / | Browser playground, public |
-| POST | /api/compare | Per-provider API key in live playground mode |
+| POST | /api/unified/keys | Provider keys in live playground mode |
+| GET | /api/unified/v1/models | Unified bearer key |
+| POST | /api/unified/v1/chat/completions | Unified bearer key |
+| POST | /api/compare | Per-provider API key for direct clients |
 | GET | /health | Liveness, public |
 | GET | /v1/models | Gateway bearer key |
 | POST | /v1/chat/completions | Gateway bearer key |
@@ -58,9 +67,9 @@ curl -s http://127.0.0.1:8080/v1/chat/completions \
 
 The response uses an OpenAI-style chat completion envelope with an additional gateway field containing the requested model, attempts and mock flag. The response model identifies the actual route. The API supports text messages with system, user and assistant roles, a final user message, non-streaming output, max_tokens 1–2048 and up to two explicit fallback aliases. It is not a complete OpenAI API implementation; extra options, tools, multimodal messages and streaming are not supported. Finish reason is normalized to stop; usage is provider-reported when available, not a billing ledger.
 
-## Live mode
+## Operator live mode
 
-Stop the mock server and set MOCK_MODE=false. Configure at least one provider using environment variables. Use an API model ID available to your provider account. Never put actual provider keys into the browser or Git repository.
+Stop the mock server and set MOCK_MODE=false. Configure at least one provider using environment variables. Use an API model ID available to your provider account. Keep operator-managed provider keys in server environment variables and out of Git.
 
 | Alias | Environment variables | API |
 |---|---|---|

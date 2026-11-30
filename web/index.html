@@ -25,11 +25,16 @@
       <button type="button" id="show-unified" aria-pressed="false">Unified API</button>
     </nav>
     <form id="comparison" autocomplete="off">
-      <div class="section-heading">
-        <h2>Providers</h2>
-        <p id="key-note">Checking playground mode…</p>
-      </div>
-      <div class="columns" id="providers"></div>
+      <section class="composer" aria-labelledby="compare-key-heading">
+        <h2 id="compare-key-heading">Connect with a unified API key</h2>
+        <label class="field">Unified API key<input id="compare-key" type="password" maxlength="10000" autocomplete="off" spellcheck="false" placeholder="Paste your unified key"></label>
+        <div class="composer-heading">
+          <p id="connect-status" role="status">Load the models linked to your key.</p>
+          <button class="text-button" id="load-models" type="button" disabled>Load models</button>
+        </div>
+        <button class="text-button" id="demo-key" type="button" hidden>Use mock key</button>
+        <div class="columns" id="compare-models"></div>
+      </section>
       <section class="composer" id="compare-pane" aria-labelledby="prompt-heading">
         <div class="composer-heading">
           <h2 id="prompt-heading"><label for="prompt">Your prompt</label></h2>
@@ -37,11 +42,18 @@
         </div>
         <textarea id="prompt" maxlength="8000" required placeholder="Ask every selected model the same question…"></textarea>
         <div class="composer-footer">
-          <p id="run-status" role="status">Select the providers you want to compare.</p>
+          <p id="run-status" role="status">Select the models you want to compare.</p>
           <button class="run" id="run" type="submit" disabled>Run comparison</button>
         </div>
       </section>
-      <section class="composer" id="unified-pane" aria-labelledby="unified-heading" hidden>
+    </form>
+    <form id="unified-pane" autocomplete="off" hidden>
+      <div class="section-heading">
+        <h2>Providers</h2>
+        <p id="key-note">Checking playground mode…</p>
+      </div>
+      <div class="columns" id="providers"></div>
+      <section class="composer" aria-labelledby="unified-heading">
         <h2 id="unified-heading">Create a unified API key</h2>
         <p>Select the providers above and enter their keys. Use the generated key with the listed models in your project.</p>
         <p>The unified key contains encrypted provider credentials, expires after one hour, and stops working if the gateway restarts.</p>
@@ -50,6 +62,7 @@
         <div id="issued" hidden>
           <label class="field">Unified API key<input id="unified-key" type="password" readonly autocomplete="off"></label>
           <button class="text-button" id="copy-key" type="button">Copy unified key</button>
+          <button class="text-button" id="use-key" type="button">Compare with this key</button>
           <label class="field">API base URL<input id="base-url" readonly></label>
           <p id="issued-models"></p>
           <pre id="example"></pre>

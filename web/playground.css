@@ -84,3 +84,9 @@ button { font: inherit; cursor: pointer; }
 
 .pricing-note { color: var(--muted); font-size: 12px; margin-top: 12px; }
 .pricing-note a { color: var(--violet); }
+
+#connect-status { color: var(--muted); font-size: 13px; }
+#compare-models:not(:empty) { margin-top: 12px; }
+.compare-model { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; cursor: pointer; }
+.compare-model input { accent-color: var(--violet); }
+#copy-key { margin-right: 12px; }

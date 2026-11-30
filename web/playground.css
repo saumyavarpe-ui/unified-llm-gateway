@@ -67,3 +67,20 @@ button { font: inherit; cursor: pointer; }
   .intro { padding-top: 32px; }
   .composer-footer { flex-wrap: wrap; }
 }
+
+.intro .experiment { max-width: 760px; font-size: 13px; }
+.views { display: flex; gap: 7px; margin-bottom: 22px; border-bottom: 1px solid var(--border); }
+.views button {
+  padding: 10px 14px; background: transparent; color: var(--muted); border: 0;
+  border-bottom: 2px solid transparent; font-weight: 650;
+}
+.views button[aria-pressed="true"] { color: var(--violet); border-bottom-color: var(--violet); }
+#unified-pane p { margin: 8px 0; color: var(--muted); }
+#issued { margin-top: 14px; border-top: 1px solid var(--border); }
+#example { overflow: auto; background: #f8f8fc; border-radius: 8px; padding: 12px; }
+.usage { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 12px; margin: 0; }
+.usage dt { color: var(--muted); }
+.usage dd { margin: 0; text-align: right; }
+
+.pricing-note { color: var(--muted); font-size: 12px; margin-top: 12px; }
+.pricing-note a { color: var(--violet); }

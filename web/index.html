@@ -18,14 +18,19 @@
     <div class="intro">
       <h1>Model playground<span>.</span></h1>
       <p>Run the same prompt across OpenAI, Claude, and Gemini. Compare the responses and pick the model that works best for you.</p>
+      <p class="experiment">Experimental playground. Use test prompts and keep your API keys private. We don’t store keys in a database, logs, or browser storage.</p>
     </div>
+    <nav class="views" aria-label="Playground sections">
+      <button type="button" id="show-comparison" aria-pressed="true">Compare models</button>
+      <button type="button" id="show-unified" aria-pressed="false">Unified API</button>
+    </nav>
     <form id="comparison" autocomplete="off">
       <div class="section-heading">
         <h2>Providers</h2>
         <p id="key-note">Checking playground mode…</p>
       </div>
       <div class="columns" id="providers"></div>
-      <section class="composer" aria-labelledby="prompt-heading">
+      <section class="composer" id="compare-pane" aria-labelledby="prompt-heading">
         <div class="composer-heading">
           <h2 id="prompt-heading"><label for="prompt">Your prompt</label></h2>
           <button type="button" class="text-button" id="sample">Use example</button>
@@ -36,13 +41,28 @@
           <button class="run" id="run" type="submit" disabled>Run comparison</button>
         </div>
       </section>
+      <section class="composer" id="unified-pane" aria-labelledby="unified-heading" hidden>
+        <h2 id="unified-heading">Create a unified API key</h2>
+        <p>Select the providers above and enter their keys. Use the generated key with the listed models in your project.</p>
+        <p>The unified key contains encrypted provider credentials, expires after one hour, and stops working if the gateway restarts.</p>
+        <button class="run" id="issue" type="submit" disabled>Generate unified key</button>
+        <p id="issue-status" role="status"></p>
+        <div id="issued" hidden>
+          <label class="field">Unified API key<input id="unified-key" type="password" readonly autocomplete="off"></label>
+          <button class="text-button" id="copy-key" type="button">Copy unified key</button>
+          <label class="field">API base URL<input id="base-url" readonly></label>
+          <p id="issued-models"></p>
+          <pre id="example"></pre>
+        </div>
+      </section>
     </form>
-    <section class="results" aria-labelledby="results-heading">
+    <section class="results" id="results-pane" aria-labelledby="results-heading">
       <div class="section-heading">
         <h2 id="results-heading">Responses</h2>
         <p id="results-note">Responses appear here after you run a comparison.</p>
       </div>
       <div class="columns" id="results"></div>
+      <p class="pricing-note">Token usage comes from providers. USD estimates and model limits come from <a href="https://models.dev/">Models.dev</a>.</p>
     </section>
     <template id="provider-template">
       <fieldset class="provider">
@@ -61,6 +81,7 @@
           <span class="result-status"></span>
         </header>
         <div class="response"></div>
+        <dl class="usage" hidden></dl>
         <footer><button type="button" class="text-button pick" aria-pressed="false" hidden>Pick this response</button></footer>
       </article>
     </template>

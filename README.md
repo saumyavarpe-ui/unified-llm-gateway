@@ -28,6 +28,14 @@ Select any of OpenAI, Claude, and Gemini, enter the corresponding provider API k
 
 Keys stay in the page's password fields and are sent in individual requests to the gateway. The gateway forwards each key only to that provider's fixed HTTPS endpoint and doesn't persist it, attach it to a shared route, or log it. Use a trusted deployment and serve it over HTTPS. Provider calls use the visitor's quota or billing. The suggested model IDs can be edited because availability and access vary by provider and account.
 
+Responses include provider-reported input, output, and total token usage when available. The gateway uses the [Models.dev](https://models.dev/) catalog for model limits, per-million-token prices, and estimated USD cost. Estimates exclude charges the catalog and usage response cannot account for. Missing pricing or usage leaves the estimate unavailable.
+
+### Unified API for experiments
+
+Open **Unified API**, select the providers and models you want, and enter their keys in the masked fields. Generate one unified key and use it as a bearer token with the base URL shown in the tab (`/api/unified/v1`). Use `GET /models` relative to that URL to list the models attached to the key. Send text chat requests to `POST /chat/completions` with a listed model such as `openai/gpt-4o-mini`.
+
+Treat the unified key as a secret. It carries the selected provider keys encrypted and authenticated with an in-memory encryption key. The gateway does not maintain a credential database, and the playground uses no browser storage for keys. Unified keys expire after one hour or when the service restarts. Requests must reach the issuing instance, so this experimental mode is intended for a single instance and is unsuitable for unattended production use. Provider calls use the visitor's account quota or billing.
+
 To create a public deployment, connect this repository in Render and create a Blueprint using [render.yaml](render.yaml). It defines a free Docker web service, checks `/health`, and enables live comparison in standalone mode. Render supplies `PORT` and the Dockerfile binds to all interfaces. The standalone service doesn't require server-side provider keys or a gateway bearer key, and the operator playground, metrics, and configured-provider API are disabled. The free service can take time to wake after a period of inactivity.
 
 ## API contract

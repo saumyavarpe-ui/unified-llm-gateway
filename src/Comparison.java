@@ -15,7 +15,7 @@ final class Comparison {
             "openai", Gateway.OPENAI_URL,
             "anthropic", Gateway.ANTHROPIC_URL,
             "gemini", Gateway.GEMINI_URL);
-    private static final int MAX_REQUEST_BYTES = 65536;
+    static final int MAX_REQUEST_BYTES = 65536;
 
     static void serve(HttpExchange exchange, String file, String contentType) throws IOException {
         byte[] body = Files.readAllBytes(Path.of("web", file));
@@ -56,21 +56,20 @@ final class Comparison {
             String model = Json.str(body.get("model")).strip();
             String prompt = Json.str(body.get("prompt"));
             String key = body.containsKey("api_key") ? Json.str(body.get("api_key")).strip() : "";
-            if (!ENDPOINTS.containsKey(provider) || !model.matches("[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}")
+            if (!validModel(provider, model)
                     || prompt.isBlank() || prompt.length() > 8000
-                    || (!Gateway.mock && !key.matches("[!-~]{1,1024}"))) {
+                    || (!Gateway.mock && !validKey(key))) {
                 Gateway.error(exchange, 400, "Enter a supported provider, valid model ID, prompt and API key");
                 return;
             }
-            String routeProvider = Gateway.mock ? "mock" : provider;
-            Gateway.Route route = new Gateway.Route(provider + "/" + model, routeProvider,
-                    model, ENDPOINTS.get(provider), Gateway.mock ? "" : key);
+            Gateway.Route route = route(provider, model, key);
             long start = System.nanoTime();
             try {
                 Gateway.Reply reply = Gateway.call(route, List.of(Map.of("role", "user", "content", prompt)),
                         1024, true);
                 Gateway.send(exchange, 200, Map.of("provider", provider, "model", model, "text", reply.text(),
-                        "elapsed_ms", elapsed(start), "mock", Gateway.mock));
+                        "elapsed_ms", elapsed(start), "mock", Gateway.mock, "usage", reply.usage(),
+                        "model_details", ModelCatalog.details(route, reply.usage())));
             } catch (Gateway.Failure failure) {
                 Gateway.send(exchange, 502, Map.of("error", Map.of("message", message(failure.status),
                         "provider_status", failure.status), "elapsed_ms", elapsed(start)));
@@ -78,6 +77,19 @@ final class Comparison {
         } finally {
             Gateway.slots.release();
         }
+    }
+
+    static boolean validModel(String provider, String model) {
+        return ENDPOINTS.containsKey(provider) && model.matches("[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}");
+    }
+
+    static boolean validKey(String key) {
+        return key.matches("[!-~]{1,1024}");
+    }
+
+    static Gateway.Route route(String provider, String model, String key) {
+        return new Gateway.Route(provider + "/" + model, Gateway.mock ? "mock" : provider,
+                model, ENDPOINTS.get(provider), Gateway.mock ? "" : key);
     }
 
     private static long elapsed(long start) {

@@ -30,6 +30,8 @@ class GatewayTests(unittest.TestCase):
   self.assertEqual(result['model'], 'gemini-2.5-flash')
   self.assertIn('Same prompt', result['text'])
   self.assertTrue(result['mock'])
+  self.assertEqual(result['usage']['total_tokens'], 0)
+  self.assertEqual(result['model_details'], {})
  def test_compare_mock_failure(self):
   code, result = self.request('/api/compare', dict(provider='anthropic', model='failing', prompt='Same prompt'), auth=False)
   self.assertEqual(code, 502)
@@ -46,6 +48,35 @@ class GatewayTests(unittest.TestCase):
  def test_ui(self):
   with urllib.request.urlopen(self.url+'/') as r:self.assertIn(b'Model playground',r.read())
  def test_invalid_message(self):self.assertEqual(self.request('/v1/chat/completions',{'model':'mock/primary','messages':[{'role':'tool','content':'x'}]})[0],400)
+ def test_unified_key_scopes_models_and_rejects_tampering(self):
+  route = dict(provider='openai', model='gpt-4o-mini', api_key='dummy-secret')
+  code, issued = self.request('/api/unified/keys', [route], auth=False)
+  self.assertEqual(code, 201)
+  self.assertEqual(issued['models'], ['openai/gpt-4o-mini'])
+  self.assertNotIn('dummy-secret', json.dumps(issued))
+  self.assertGreater(issued['expires_at'], time.time())
+  key = issued['api_key']
+
+  def unified(path, token, body=None):
+   headers = {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'}
+   request = urllib.request.Request(self.url + '/api/unified/v1' + path,
+                                    data=json.dumps(body).encode() if body else None, headers=headers)
+   try:
+    response = urllib.request.urlopen(request, timeout=5)
+   except urllib.error.HTTPError as error:
+    response = error
+   with response:
+    return response.status, json.load(response)
+
+  self.assertEqual(unified('/models', key)[1]['data'][0]['id'], 'openai/gpt-4o-mini')
+  body = {'model': 'openai/gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'Hello'}]}
+  status, result = unified('/chat/completions', key, body)
+  self.assertEqual(status, 200)
+  self.assertIn('Hello', result['choices'][0]['message']['content'])
+  body['model'] = 'gemini/gemini-2.5-flash'
+  self.assertEqual(unified('/chat/completions', key, body)[0], 400)
+  tampered = key[:12] + ('A' if key[12] != 'A' else 'B') + key[13:]
+  self.assertEqual(unified('/models', tampered)[0], 401)
  def test_z_rate_limit(self):
   codes=[self.chat()[0] for _ in range(65)];self.assertIn(429,codes)
 if __name__=='__main__':unittest.main(verbosity=2)

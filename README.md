@@ -14,13 +14,28 @@ export MOCK_MODE=true
 sh run.sh
 ```
 
-Open http://127.0.0.1:8080 and enter the value of `GATEWAY_KEY` (retrieve privately in your terminal with `printf '%s\n' "$GATEWAY_KEY"`). Load models, select `mock/primary`, enter a prompt and send. To demonstrate failure recovery, select `mock/failing` as primary and `mock/backup` as fallback. All mock responses are labeled and no provider is contacted.
+Open http://127.0.0.1:8080 to compare simulated OpenAI, Claude, and Gemini replies. Submit the same prompt to the selected providers, then pick a response. Enter `failing` as any model ID to simulate an unavailable provider. The original operator playground lives at `/gateway` and uses `GATEWAY_KEY`.
+
+## Public comparison playground
+
+Run the standalone playground locally to try live provider requests:
+
+```bash
+PLAYGROUND_ONLY=true MOCK_MODE=false sh run.sh
+```
+
+Select any of OpenAI, Claude, and Gemini, enter the corresponding provider API keys, and edit the suggested model IDs to match your account. Each selected provider gets the same prompt in its own request. The response cards show text and latency or a provider-specific error. Pick one response to highlight it for the current comparison.
+
+Keys stay in the page's password fields and are sent in individual requests to the gateway. The gateway forwards each key only to that provider's fixed HTTPS endpoint and doesn't persist it, attach it to a shared route, or log it. Use a trusted deployment and serve it over HTTPS. Provider calls use the visitor's quota or billing. The suggested model IDs can be edited because availability and access vary by provider and account.
+
+To create a public deployment, connect this repository in Render and create a Blueprint using [render.yaml](render.yaml). It defines a free Docker web service, checks `/health`, and enables live comparison in standalone mode. Render supplies `PORT` and the Dockerfile binds to all interfaces. The standalone service doesn't require server-side provider keys or a gateway bearer key, and the operator playground, metrics, and configured-provider API are disabled. The free service can take time to wake after a period of inactivity.
 
 ## API contract
 
 | Method | Path | Authentication |
 |---|---|---|
 | GET | / | Browser playground, public |
+| POST | /api/compare | Per-provider API key in live playground mode |
 | GET | /health | Liveness, public |
 | GET | /v1/models | Gateway bearer key |
 | POST | /v1/chat/completions | Gateway bearer key |

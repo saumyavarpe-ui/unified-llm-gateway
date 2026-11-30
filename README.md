@@ -14,7 +14,7 @@ export MOCK_MODE=true
 sh run.sh
 ```
 
-Open http://127.0.0.1:8080 to compare simulated OpenAI, Claude, and Gemini replies. Submit the same prompt to the selected providers, then pick a response. Enter `failing` as any model ID to simulate an unavailable provider. The original operator playground lives at `/gateway` and uses `GATEWAY_KEY`.
+Open http://127.0.0.1:8080 and select **Use mock key** to load simulated OpenAI, Claude, and Gemini models. Submit the same prompt to the selected models, then pick a response. To simulate an unavailable provider, generate a mock key from the **Unified API** tab with `failing` as one of the model IDs. The original operator playground lives at `/gateway` and uses `GATEWAY_KEY`.
 
 ## Public comparison playground
 
@@ -24,7 +24,7 @@ Run the standalone playground locally to try live provider requests:
 PLAYGROUND_ONLY=true MOCK_MODE=false sh run.sh
 ```
 
-Select any of OpenAI, Claude, and Gemini, enter the corresponding provider API keys, and edit the suggested model IDs to match your account. Each selected provider gets the same prompt in its own request. The response cards show text and latency or a provider-specific error. Pick one response to highlight it for the current comparison.
+Create a key in **Unified API**, then select **Compare with this key**. You can also paste an existing unified key into **Compare Models** and select **Load models**. Each selected model gets the same prompt in its own unified API request. The response cards show text and latency or a provider-specific error. Pick one response to highlight it for the current comparison.
 
 Keys stay in the page's password fields and are sent in individual requests to the gateway. The gateway forwards each key only to that provider's fixed HTTPS endpoint and doesn't persist it, attach it to a shared route, or log it. Use a trusted deployment and serve it over HTTPS. Provider calls use the visitor's quota or billing. The suggested model IDs can be edited because availability and access vary by provider and account.
 

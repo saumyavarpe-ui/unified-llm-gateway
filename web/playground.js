@@ -7,6 +7,9 @@ const $ = id => document.getElementById(id);
 let mock;
 let running = false;
 let issuing = false;
+let modelLookup;
+const unifiedBase = '/api/unified/v1';
+const compareKey = $('compare-key');
 
 const cards = providers.map(provider => {
   const card = $('provider-template').content.firstElementChild.cloneNode(true);
@@ -37,12 +40,70 @@ function syncCard({ enabled, model, key }) {
 }
 
 function syncRun() {
-  const count = cards.filter(card => card.enabled.checked).length;
+  const count = $('compare-models').querySelectorAll('input:checked').length;
   $('run').disabled = running || count === 0;
-  $('issue').disabled = issuing || count === 0;
+  $('load-models').disabled = running || !!modelLookup || !compareKey.value.trim();
+  $('issue').disabled = issuing || !cards.some(card => card.enabled.checked);
   $('run-status').textContent = running ? 'Waiting for selected models…' :
-    count ? `${count} ${count === 1 ? 'provider' : 'providers'} selected` : 'Select at least one provider.';
+    count ? `${count} ${count === 1 ? 'model' : 'models'} selected` : 'Select at least one model.';
 }
+
+function resetModels() {
+  modelLookup?.abort();
+  modelLookup = undefined;
+  $('compare-models').replaceChildren();
+  $('connect-status').textContent = 'Load the models linked to your key.';
+  syncRun();
+}
+
+async function unifiedRequest(path, key, body, signal) {
+  const response = await fetch(unifiedBase + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + key, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    cache: 'no-store',
+    signal,
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error?.message ?? 'The gateway could not complete this request.');
+  return data;
+}
+
+async function loadModels() {
+  const key = compareKey.value.trim();
+  if (!key || running) return;
+  resetModels();
+  const lookup = new AbortController();
+  modelLookup = lookup;
+  $('connect-status').textContent = 'Loading models…';
+  syncRun();
+  try {
+    const { data } = await unifiedRequest('/models', key, undefined, lookup.signal);
+    if (modelLookup !== lookup) return;
+    for (const { id } of data) {
+      const label = document.createElement('label');
+      label.className = 'provider compare-model';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = true;
+      checkbox.value = id;
+      checkbox.addEventListener('change', syncRun);
+      label.append(checkbox, id);
+      $('compare-models').append(label);
+    }
+    $('connect-status').textContent = data.length ? 'Choose models to compare.' : 'No models are attached to this key.';
+  } catch (error) {
+    if (modelLookup === lookup) $('connect-status').textContent = error.message;
+  } finally {
+    if (modelLookup === lookup) {
+      modelLookup = undefined;
+      syncRun();
+    }
+  }
+}
+
+compareKey.addEventListener('input', resetModels);
+$('load-models').addEventListener('click', loadModels);
 
 async function initialize() {
   try {
@@ -58,6 +119,7 @@ async function initialize() {
       entry.card.querySelector('.key-field').hidden = mock;
       syncCard(entry);
     }
+    $('demo-key').hidden = !mock;
     syncRun();
   } catch {
     $('mode').textContent = 'Unavailable';
@@ -85,22 +147,19 @@ function resultCard({ provider, model }) {
   return { card, status, output, pick, usage: card.querySelector('.usage') };
 }
 
-async function runModel(entry, prompt) {
+async function runModel(entry, prompt, key) {
   const { card, status, output, pick, usage } = resultCard(entry);
   try {
-    const body = { provider: entry.provider.id, model: entry.model, prompt };
-    if (!mock) body.api_key = entry.key.value.trim();
-    const response = await fetch('/api/compare', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      cache: 'no-store',
+    const start = performance.now();
+    const data = await unifiedRequest('/chat/completions', key, {
+      model: entry.model,
+      messages: [{ role: 'user', content: prompt }],
+      max_tokens: 1024,
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error?.message ?? 'The gateway could not complete this request.');
-    status.textContent = `${data.mock ? 'Mock · ' : ''}${data.elapsed_ms} ms`;
-    output.textContent = data.text;
-    showUsage(usage, data);
+    const simulated = data.gateway?.mock === true;
+    status.textContent = `${simulated ? 'Mock · ' : ''}${Math.round(performance.now() - start)} ms`;
+    output.textContent = data.choices[0].message.content;
+    showUsage(usage, { ...data, mock: simulated });
     pick.hidden = false;
     return true;
   } catch (error) {
@@ -118,23 +177,25 @@ $('sample').addEventListener('click', () => {
 });
 $('comparison').addEventListener('submit', async event => {
   event.preventDefault();
-  if (!$('unified-pane').hidden) {
-    await issueKey();
-    return;
-  }
   const prompt = $('prompt').value.trim();
-  if (running || mock === undefined || !prompt) return;
-  const selected = cards.filter(card => card.enabled.checked)
-    .map(({ provider, model, key }) => ({ provider, model: model.value.trim(), key }));
+  const key = compareKey.value.trim();
+  if (running || !key || !prompt) return;
+  const selected = Array.from($('compare-models').querySelectorAll('input:checked'), checkbox => {
+    const model = checkbox.value;
+    const id = model.split('/')[0];
+    return { model, provider: providers.find(provider => provider.id === id) ?? { name: id } };
+  });
   if (!selected.length) return;
   running = true;
+  compareKey.disabled = true;
   syncRun();
   $('results').replaceChildren();
   $('results-note').textContent = 'Comparison in progress';
-  const results = await Promise.all(selected.map(entry => runModel(entry, prompt)));
+  const results = await Promise.all(selected.map(entry => runModel(entry, prompt, key)));
   const successful = results.filter(Boolean).length;
   $('results-note').textContent = `${successful} of ${results.length} models returned a response.`;
   running = false;
+  compareKey.disabled = false;
   syncRun();
 });
 function showUsage(element, { usage = {}, model_details = {}, mock }) {
@@ -178,13 +239,47 @@ function showUsage(element, { usage = {}, model_details = {}, mock }) {
 function showView(unified) {
   $('show-comparison').setAttribute('aria-pressed', String(!unified));
   $('show-unified').setAttribute('aria-pressed', String(unified));
-  $('compare-pane').hidden = unified;
-  $('prompt').disabled = unified;
+  $('comparison').hidden = unified;
   $('results-pane').hidden = unified;
   $('unified-pane').hidden = !unified;
 }
 $('show-comparison').onclick = () => showView(false);
 $('show-unified').onclick = () => showView(true);
+
+$('unified-pane').addEventListener('submit', event => {
+  event.preventDefault();
+  issueKey();
+});
+
+async function createKey(routes) {
+  const response = await fetch('/api/unified/keys', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(routes), cache: 'no-store',
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error?.message ?? 'Could not create a unified key.');
+  return data;
+}
+
+function useKey(key) {
+  if (running) return;
+  compareKey.value = key;
+  showView(false);
+  return loadModels();
+}
+
+$('use-key').onclick = () => useKey($('unified-key').value);
+$('demo-key').onclick = async () => {
+  $('demo-key').disabled = true;
+  try {
+    const { api_key } = await createKey(providers.map(({ id, model }) => ({ provider: id, model })));
+    await useKey(api_key);
+  } catch (error) {
+    $('connect-status').textContent = error.message;
+  } finally {
+    $('demo-key').disabled = false;
+  }
+};
 
 async function issueKey() {
   if (issuing || mock === undefined) return;
@@ -196,14 +291,9 @@ async function issueKey() {
   syncRun();
   $('issue-status').textContent = 'Generating key…';
   try {
-    const response = await fetch('/api/unified/keys', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(selected), cache: 'no-store',
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error?.message ?? 'Could not create a unified key.');
+    const data = await createKey(selected);
     $('unified-key').value = data.api_key;
-    $('base-url').value = new URL('/api/unified/v1', location.origin).href;
+    $('base-url').value = new URL(unifiedBase, location.origin).href;
     $('issued-models').textContent = 'Available models: ' + data.models.join(', ');
     const example = JSON.stringify({ model: data.models[0], messages: [{ role: 'user', content: 'Hello!' }] });
     $('example').textContent = [
@@ -237,6 +327,8 @@ $('copy-key').onclick = async () => {
 addEventListener('pagehide', () => {
   for (const card of cards) card.key.value = '';
   $('unified-key').value = '';
+  compareKey.value = '';
+  resetModels();
   $('issued').hidden = true;
   $('issue-status').textContent = '';
 });

@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: unified-llm-gateway
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PLAYGROUND_ONLY
+        value: "true"
+      - key: MOCK_MODE
+        value: "false"

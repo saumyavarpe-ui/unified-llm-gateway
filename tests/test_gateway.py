@@ -24,6 +24,19 @@ class GatewayTests(unittest.TestCase):
  def test_auth(self):self.assertEqual(self.request('/v1/models',auth=False)[0],401)
  def test_models(self):self.assertEqual(len(self.request('/v1/models')[1]['data']),3)
  def test_chat(self):code,r=self.chat();self.assertEqual(code,200);self.assertIn('Hello',r['choices'][0]['message']['content']);self.assertTrue(r['gateway']['mock'])
+ def test_compare_mock_success(self):
+  code, result = self.request('/api/compare', dict(provider='gemini', model='gemini-2.5-flash', prompt='Same prompt'), auth=False)
+  self.assertEqual(code, 200)
+  self.assertEqual(result['model'], 'gemini-2.5-flash')
+  self.assertIn('Same prompt', result['text'])
+  self.assertTrue(result['mock'])
+ def test_compare_mock_failure(self):
+  code, result = self.request('/api/compare', dict(provider='anthropic', model='failing', prompt='Same prompt'), auth=False)
+  self.assertEqual(code, 502)
+  self.assertEqual(result['error']['provider_status'], 503)
+ def test_compare_disallows_custom_destinations(self):
+  code, _ = self.request('/api/compare', dict(provider='openai', model='gpt-4o-mini', prompt='Same prompt', endpoint='https://example.com'), auth=False)
+  self.assertEqual(code, 400)
  def test_fallback(self):code,r=self.chat('mock/failing',fallback_models=['mock/backup']);self.assertEqual(code,200);self.assertEqual(r['model'],'mock/backup');self.assertEqual(r['gateway']['attempts'],2)
  def test_all_fail(self):self.assertEqual(self.chat('mock/failing')[0],503)
  def test_unknown(self):self.assertEqual(self.chat('unknown')[0],400)

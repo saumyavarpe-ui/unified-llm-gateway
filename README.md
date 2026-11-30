@@ -4,6 +4,8 @@
 
 A Java 17 portfolio prototype inspired by multi-provider gateways such as LiteLLM and Bifrost. One REST API, multiple model providers, and a lightweight browser playground. Independent AI-assisted demo; no employer code or data.
 
+[Open the live playground on Render](https://unified-llm-gateway.onrender.com/)
+
 ## Quick start (no API keys or Maven required)
 
 Requires a JDK 17 or later. From this repository root on macOS/Linux:
